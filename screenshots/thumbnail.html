@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NextStarter — Preview Thumbnail</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,600;12..96,700;12..96,800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap"
+  rel="stylesheet"
+/>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: #120f18;
+  }
+
+  /* Scale the fixed 1280x720 canvas to fit any viewport */
+  #stage {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 1280px;
+    height: 720px;
+    transform-origin: top left;
+    transform: scale(min(100vw / 1280, 100vh / 720));
+  }
+
+  .canvas {
+    position: relative;
+    width: 1280px;
+    height: 720px;
+    display: flex;
+    align-items: center;
+    gap: 48px;
+    padding: 0 76px;
+    background:
+      radial-gradient(900px 460px at 82% -10%, rgba(124, 99, 255, 0.22), transparent 60%),
+      radial-gradient(760px 520px at 0% 115%, rgba(167, 139, 255, 0.10), transparent 55%),
+      linear-gradient(160deg, #201c2b 0%, #161320 55%, #100d17 100%);
+    overflow: hidden;
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+
+  /* faint grid / noise texture */
+  .canvas::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    background-size: 56px 56px;
+    mask-image: radial-gradient(1100px 620px at 60% 40%, black 30%, transparent 75%);
+    -webkit-mask-image: radial-gradient(1100px 620px at 60% 40%, black 30%, transparent 75%);
+    pointer-events: none;
+  }
+
+  /* ------------------------------------------------ left: copy */
+  .copy {
+    position: relative;
+    z-index: 2;
+    flex: 0 0 500px;
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  .eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: 12px;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.22em;
+    text-transform: uppercase;
+    color: #b7a6ff;
+  }
+  .eyebrow .dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    background: linear-gradient(135deg, #a78bff, #6d5ef2);
+    box-shadow: 0 0 14px rgba(124, 99, 255, 0.9);
+  }
+
+  h1 {
+    font-family: "Bricolage Grotesque", "Inter", system-ui, sans-serif;
+    font-size: 82px;
+    font-weight: 800;
+    letter-spacing: -0.03em;
+    line-height: 0.98;
+    color: #f6f4fa;
+  }
+  h1 .accent {
+    background: linear-gradient(100deg, #b9a7ff 0%, #7c63ff 55%, #5e5ae0 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+  }
+
+  .tagline {
+    font-size: 20px;
+    line-height: 1.5;
+    color: #c6c0d4;
+    max-width: 470px;
+  }
+  .tagline strong {
+    color: #e8e4f2;
+    font-weight: 600;
+  }
+
+  .chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .chip {
+    font-size: 12.5px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: #e2ddf0;
+    padding: 6px 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: rgba(255, 255, 255, 0.055);
+  }
+  .chip.hot {
+    border-color: rgba(183, 166, 255, 0.45);
+    background: rgba(124, 99, 255, 0.16);
+    color: #cfc3ff;
+  }
+
+  .brand-row {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    margin-top: 6px;
+  }
+  .free-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #4ade80;
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(74, 222, 128, 0.4);
+    background: rgba(74, 222, 128, 0.1);
+  }
+  .free-badge .pulse {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #4ade80;
+    box-shadow: 0 0 0 0 rgba(74, 222, 128, 0.6);
+  }
+  .made-by {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 12.5px;
+    font-weight: 500;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: #8f88a3;
+  }
+  .made-by b {
+    color: #cfc8de;
+    font-weight: 600;
+  }
+
+  /* ------------------------------------------------ right: mockup */
+  .mockup-wrap {
+    position: relative;
+    z-index: 2;
+    flex: 1 1 auto;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+  }
+
+  .glow {
+    position: absolute;
+    width: 700px;
+    height: 700px;
+    right: -180px;
+    top: 50%;
+    transform: translateY(-50%);
+    background: radial-gradient(circle, rgba(124, 99, 255, 0.28) 0%, rgba(124, 99, 255, 0.08) 45%, transparent 70%);
+    filter: blur(10px);
+    pointer-events: none;
+  }
+
+  .window {
+    position: relative;
+    border-radius: 16px;
+    overflow: hidden;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    background: #14111c;
+  }
+  .window .bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    height: 42px;
+    padding: 0 16px;
+    background: linear-gradient(180deg, #262130, #1d1926);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  }
+  .window .bar .dots { display: flex; gap: 7px; }
+  .window .bar .dots i {
+    width: 11px; height: 11px; border-radius: 50%;
+    display: block;
+  }
+  .window .bar .dots i:nth-child(1) { background: #ff5f57; }
+  .window .bar .dots i:nth-child(2) { background: #febc2e; }
+  .window .bar .dots i:nth-child(3) { background: #28c840; }
+  .window .bar .url {
+    flex: 1;
+    margin-left: 6px;
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 12px;
+    color: #9b94ad;
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.07);
+    border-radius: 999px;
+    padding: 5px 14px;
+    text-align: center;
+    letter-spacing: 0.02em;
+  }
+  .window img { display: block; width: 100%; height: auto; }
+
+  .window.back {
+    position: absolute;
+    width: 500px;
+    right: -26px;
+    top: 26px;
+    transform: rotate(4deg);
+    opacity: 0.85;
+    filter: saturate(0.82) brightness(0.72);
+    box-shadow: 0 30px 60px -18px rgba(0, 0, 0, 0.6);
+  }
+  .window.front {
+    width: 596px;
+    box-shadow:
+      0 0 0 1px rgba(167, 139, 255, 0.28),
+      0 34px 80px -18px rgba(0, 0, 0, 0.65),
+      0 18px 44px -22px rgba(124, 99, 255, 0.55);
+  }
+</style>
+</head>
+<body>
+  <div id="stage">
+    <div class="canvas">
+      <div class="copy">
+        <div class="eyebrow"><span class="dot"></span>Next.js 16 &middot; SaaS Starter</div>
+        <h1>Next<span class="accent">Starter</span></h1>
+        <p class="tagline">
+          Everything you need to launch a modern SaaS — <strong>auth, teams,
+          Stripe billing, admin, moderation &amp; email</strong> — wired together,
+          designed and tested.
+        </p>
+        <div class="chips">
+          <span class="chip hot">Next.js 16</span>
+          <span class="chip">React 19</span>
+          <span class="chip">TypeScript</span>
+          <span class="chip">Supabase + Prisma</span>
+          <span class="chip">Stripe</span>
+          <span class="chip">Auth.js</span>
+          <span class="chip">Tailwind v4</span>
+        </div>
+        <div class="brand-row">
+          <span class="free-badge"><span class="pulse"></span>Free script</span>
+          <span class="made-by">Created by <b>wholesaas.com</b></span>
+        </div>
+      </div>
+
+      <div class="mockup-wrap">
+        <div class="glow"></div>
+        <div class="window back">
+          <div class="bar">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="url">nextstarter.example/billing</span>
+          </div>
+          <img src="dashboard-billing.png" alt="Billing" />
+        </div>
+        <div class="window front">
+          <div class="bar">
+            <span class="dots"><i></i><i></i><i></i></span>
+            <span class="url">nextstarter.example/dashboard</span>
+          </div>
+          <img src="dashboard-overview.png" alt="Dashboard" />
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

@@ -1,0 +1,397 @@
+@import "tailwindcss";
+
+/*
+  NextStarter design system — "Warm ink & iris".
+
+  A hand-built Tailwind v4 token system (no next-themes, no component library).
+  - Neutrals are warm (paper & ink), not cool slate/zinc — an intentional choice.
+  - The accent is "iris", an electric blue-violet used with restraint for
+    interactive intent (primary, links, focus, active nav).
+  - Signature: mono uppercase tracked "eyebrow" labels (`.eyebrow`) + a single
+    consistent iris focus ring.
+
+  Dark mode is class-based (`.dark` on <html>) driven by a cookie — see
+  `src/lib/theme.ts` and `src/components/theme/*`.
+*/
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* -------------------------------------------------------------------------- */
+/*  Semantic tokens (theme-reactive: overridden under .dark)                  */
+/* -------------------------------------------------------------------------- */
+
+:root {
+  /* Surfaces & text */
+  --background: oklch(0.992 0.003 95);
+  --foreground: oklch(0.205 0.012 65);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.205 0.012 65);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.205 0.012 65);
+
+  /* Brand / interactive */
+  --primary: oklch(0.555 0.205 281);
+  --primary-foreground: oklch(0.985 0.008 285);
+
+  --secondary: oklch(0.955 0.006 90);
+  --secondary-foreground: oklch(0.28 0.012 65);
+
+  --muted: oklch(0.963 0.005 90);
+  --muted-foreground: oklch(0.505 0.012 70);
+
+  --accent: oklch(0.95 0.014 285);
+  --accent-foreground: oklch(0.34 0.09 283);
+
+  /* Semantics */
+  --destructive: oklch(0.575 0.208 25);
+  --destructive-foreground: oklch(0.985 0.01 25);
+  --success: oklch(0.62 0.13 162);
+  --success-foreground: oklch(0.99 0.02 162);
+  --warning: oklch(0.77 0.145 78);
+  --warning-foreground: oklch(0.28 0.06 70);
+  --info: oklch(0.6 0.13 240);
+  --info-foreground: oklch(0.99 0.01 240);
+
+  /* Lines & rings */
+  --border: oklch(0.906 0.006 85);
+  --input: oklch(0.895 0.006 85);
+  --ring: oklch(0.555 0.205 281);
+
+  --radius: 0.625rem;
+}
+
+.dark {
+  --background: oklch(0.178 0.006 75);
+  --foreground: oklch(0.945 0.004 90);
+  --card: oklch(0.214 0.007 75);
+  --card-foreground: oklch(0.945 0.004 90);
+  --popover: oklch(0.224 0.008 75);
+  --popover-foreground: oklch(0.945 0.004 90);
+
+  --primary: oklch(0.62 0.2 283);
+  --primary-foreground: oklch(0.99 0.008 285);
+
+  --secondary: oklch(0.258 0.008 75);
+  --secondary-foreground: oklch(0.93 0.004 90);
+
+  --muted: oklch(0.258 0.008 75);
+  --muted-foreground: oklch(0.705 0.01 82);
+
+  --accent: oklch(0.312 0.032 285);
+  --accent-foreground: oklch(0.92 0.03 285);
+
+  --destructive: oklch(0.63 0.2 25);
+  --destructive-foreground: oklch(0.99 0.01 25);
+  --success: oklch(0.7 0.14 162);
+  --success-foreground: oklch(0.16 0.03 162);
+  --warning: oklch(0.8 0.15 80);
+  --warning-foreground: oklch(0.22 0.05 70);
+  --info: oklch(0.68 0.13 240);
+  --info-foreground: oklch(0.15 0.03 240);
+
+  --border: oklch(1 0 0 / 9%);
+  --input: oklch(1 0 0 / 13%);
+  --ring: oklch(0.62 0.2 283);
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Map semantic tokens -> Tailwind color utilities (inline = theme-reactive) */
+/* -------------------------------------------------------------------------- */
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  --radius-xs: calc(var(--radius) - 4px);
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 6px);
+  --radius-2xl: calc(var(--radius) + 12px);
+  --radius-3xl: calc(var(--radius) + 20px);
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Static tokens: fonts, brand ramp, shadows, animations                     */
+/* -------------------------------------------------------------------------- */
+
+@theme {
+  --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system,
+    "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, "SFMono-Regular", Menlo,
+    monospace;
+  --font-display: var(--font-bricolage), var(--font-geist-sans), ui-sans-serif,
+    system-ui, sans-serif;
+
+  /* Iris brand ramp */
+  --color-brand-50: oklch(0.972 0.018 285);
+  --color-brand-100: oklch(0.945 0.035 285);
+  --color-brand-200: oklch(0.898 0.065 285);
+  --color-brand-300: oklch(0.828 0.105 284);
+  --color-brand-400: oklch(0.727 0.158 283);
+  --color-brand-500: oklch(0.63 0.195 282);
+  --color-brand-600: oklch(0.555 0.205 281);
+  --color-brand-700: oklch(0.492 0.19 281);
+  --color-brand-800: oklch(0.43 0.158 282);
+  --color-brand-900: oklch(0.378 0.12 283);
+  --color-brand-950: oklch(0.28 0.088 285);
+
+  /* Warm-tinted, layered shadows */
+  --shadow-xs: 0 1px 2px 0 rgb(28 25 20 / 0.05);
+  --shadow-sm: 0 1px 3px 0 rgb(28 25 20 / 0.08),
+    0 1px 2px -1px rgb(28 25 20 / 0.05);
+  --shadow-md: 0 4px 10px -2px rgb(28 25 20 / 0.1),
+    0 2px 4px -2px rgb(28 25 20 / 0.06);
+  --shadow-lg: 0 12px 26px -6px rgb(28 25 20 / 0.12),
+    0 4px 8px -4px rgb(28 25 20 / 0.07);
+  --shadow-xl: 0 24px 48px -12px rgb(28 25 20 / 0.18),
+    0 8px 16px -8px rgb(28 25 20 / 0.08);
+  --shadow-2xl: 0 40px 80px -16px rgb(28 25 20 / 0.24);
+
+  /* Animations */
+  --animate-fade-in: fade-in 150ms ease-out;
+  --animate-fade-out: fade-out 120ms ease-in forwards;
+  --animate-scale-in: scale-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-scale-out: scale-out 120ms ease-in forwards;
+  --animate-slide-in-right: slide-in-right 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-out-right: slide-out-right 200ms ease-in forwards;
+  --animate-slide-in-left: slide-in-left 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-out-left: slide-out-left 200ms ease-in forwards;
+  --animate-slide-in-up: slide-in-up 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-out-up: slide-out-up 200ms ease-in forwards;
+  --animate-slide-in-down: slide-in-down 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-slide-out-down: slide-out-down 200ms ease-in forwards;
+  --animate-toast-in: toast-in 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-toast-out: toast-out 180ms ease-in forwards;
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes fade-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+@keyframes scale-out {
+  from {
+    opacity: 1;
+    transform: scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+@keyframes slide-in-right {
+  from {
+    transform: translateX(100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes slide-out-right {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+@keyframes slide-in-left {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes slide-out-left {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-100%);
+  }
+}
+@keyframes slide-in-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes slide-out-up {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(100%);
+  }
+}
+@keyframes slide-in-down {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes slide-out-down {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-100%);
+  }
+}
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes toast-out {
+  from {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translateY(6px) scale(0.98);
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Base layer                                                                */
+/* -------------------------------------------------------------------------- */
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--color-border);
+  }
+
+  html {
+    color-scheme: light;
+    -webkit-text-size-adjust: 100%;
+  }
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    background-color: var(--color-background);
+    color: var(--color-foreground);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+    font-feature-settings: "cv11", "ss01";
+  }
+
+  ::selection {
+    background-color: color-mix(in oklab, var(--color-primary) 22%, transparent);
+  }
+
+  /* Consistent, on-brand focus ring for anything not handled per-component. */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  /* Respect users who ask for less motion: neutralize animations, transitions,
+     and smooth scrolling globally (a11y — WCAG 2.3.3). Per-component motion is
+     built on transitions/`--animate-*` keyframes, so this one reset covers it. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}
+
+/* -------------------------------------------------------------------------- */
+/*  Signature utilities                                                       */
+/* -------------------------------------------------------------------------- */
+
+/* The system's structural label device: a small, tracked, monospaced eyebrow. */
+@utility eyebrow {
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  line-height: 1;
+  letter-spacing: 0.14em;
+  font-weight: 500;
+  text-transform: uppercase;
+}
+
+/* Thin custom scrollbar for scroll regions (menus, tables, sheets). */
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border) transparent;
+  &::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  &::-webkit-scrollbar-thumb {
+    background-color: var(--color-border);
+    border-radius: 9999px;
+  }
+  &::-webkit-scrollbar-track {
+    background: transparent;
+  }
+}

@@ -1,0 +1,564 @@
+// NextStarter — Prisma schema
+// -----------------------------------------------------------------------------
+// Prisma 7. Uses the new `prisma-client` generator (TypeScript output into
+// src/generated/prisma) and the client-side query compiler, so the runtime
+// client REQUIRES a driver adapter (see src/lib/db.ts — @prisma/adapter-pg).
+//
+// Prisma 7 no longer accepts `url`/`directUrl` in the datasource block:
+//   - Runtime queries connect via the driver adapter in src/lib/db.ts, using
+//     DATABASE_URL (Supabase transaction pooler, port 6543).
+//   - The Prisma CLI (migrate/db/studio) connects via prisma.config.ts
+//     `datasource.url` = DIRECT_URL (Supabase session pooler, port 5432), whose
+//     value is loaded from .env.local by @next/env (Prisma 7 no longer reads .env).
+//
+// This schema is intentionally complete: it covers every later build phase
+// (auth, teams/orgs, billing, content, moderation, contact, notifications,
+// audit log, feature flags, API keys) so models are built once, not patched.
+// -----------------------------------------------------------------------------
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// =============================================================================
+// Enums
+// =============================================================================
+
+/// Platform-wide role (distinct from per-organization OrgRole).
+enum PlatformRole {
+  USER
+  MODERATOR
+  ADMIN
+}
+
+/// Account lifecycle / moderation state.
+enum UserStatus {
+  ACTIVE
+  SUSPENDED // temporary restriction (moderation), see User.suspendedUntil
+  BANNED // permanent
+  DELETED // soft-deleted account (cascade cleanup performed)
+}
+
+/// Role of a user within a single organization.
+enum OrgRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+enum InvitationStatus {
+  PENDING
+  ACCEPTED
+  REVOKED
+  EXPIRED
+}
+
+enum SubscriptionPlan {
+  FREE
+  PRO
+  TEAM
+}
+
+/// Mirrors Stripe subscription statuses (plus INCOMPLETE_EXPIRED/PAUSED).
+enum SubscriptionStatus {
+  TRIALING
+  ACTIVE
+  PAST_DUE
+  CANCELED
+  UNPAID
+  INCOMPLETE
+  INCOMPLETE_EXPIRED
+  PAUSED
+}
+
+enum BillingInterval {
+  MONTH
+  YEAR
+}
+
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+  HIDDEN // hidden by moderation
+  REMOVED // removed by author or moderation
+}
+
+enum ReportStatus {
+  OPEN
+  RESOLVED
+  DISMISSED
+}
+
+enum ReportReason {
+  SPAM
+  ABUSE
+  HARASSMENT
+  ILLEGAL
+  OTHER
+}
+
+enum NotificationType {
+  GENERIC
+  WELCOME
+  SECURITY_ALERT
+  ORG_INVITATION
+  ORG_MEMBER_JOINED
+  BILLING_UPDATE
+  PAYMENT_FAILED
+  MODERATION_ACTION
+  REPORT_UPDATE
+  CONTACT_REPLY
+}
+
+enum ContactStatus {
+  NEW
+  READ
+  RESPONDED
+  SPAM
+  CLOSED
+}
+
+// =============================================================================
+// Auth core (Auth.js v5 / @auth/prisma-adapter). Field names on Account/Session/
+// VerificationToken match the adapter contract exactly — do not rename them.
+// Session strategy is JWT, but the adapter still expects these models to exist.
+// =============================================================================
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+
+  // Credentials auth (email/password). Null for OAuth-only accounts.
+  passwordHash String?
+
+  // Platform authorization + lifecycle.
+  role   PlatformRole @default(USER)
+  status UserStatus   @default(ACTIVE)
+
+  // Moderation state.
+  suspendedUntil DateTime?
+  bannedAt       DateTime?
+
+  // Soft delete (account deletion keeps an audit trail).
+  deletedAt DateTime?
+
+  // Session invalidation cutoff ("sign out everywhere" / token-version). JWTs
+  // minted before this instant are rejected by the DAL. Bumped on sign-out-all,
+  // password change, and account deletion. (JWT strategy has no per-device rows.)
+  sessionsInvalidatedAt DateTime?
+
+  // Billing (personal scope). Org billing uses Organization.stripeCustomerId.
+  stripeCustomerId String? @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  accounts               Account[]
+  sessions               Session[]
+  passwordResetTokens    PasswordResetToken[]
+  memberships            Membership[]
+  sentInvitations        Invitation[]
+  subscriptions          Subscription[]
+  posts                  Post[]                  @relation("PostAuthor")
+  hiddenPosts            Post[]                  @relation("PostModerator")
+  reportsMade            Report[]                @relation("Reporter")
+  reportsResolved        Report[]                @relation("ReportResolver")
+  auditLogs              AuditLog[]              @relation("AuditActor")
+  notifications          Notification[]
+  notificationPreference NotificationPreference?
+  contactMessages        ContactMessage[]        @relation("ContactUser")
+  contactResponses       ContactMessage[]        @relation("ContactResponder")
+  appSettingEdits        AppSetting[]            @relation("AppSettingEditor")
+  apiKeys                ApiKey[]
+
+  @@index([role])
+  @@index([status])
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+/// Auth.js email verification / magic-link tokens (identifier = email).
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+/// Dedicated password-reset tokens (kept separate from Auth.js VerificationToken).
+model PasswordResetToken {
+  id        String    @id @default(cuid())
+  userId    String
+  token     String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("password_reset_tokens")
+}
+
+// =============================================================================
+// Teams / Organizations (multi-tenant)
+// =============================================================================
+
+model Organization {
+  id               String  @id @default(cuid())
+  name             String
+  slug             String  @unique
+  image            String? // logo (Supabase Storage)
+  stripeCustomerId String? @unique
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships   Membership[]
+  invitations   Invitation[]
+  subscriptions Subscription[]
+  posts         Post[]
+  auditLogs     AuditLog[]
+  apiKeys       ApiKey[]
+
+  @@index([slug])
+  @@map("organizations")
+}
+
+model Membership {
+  id             String   @id @default(cuid())
+  userId         String
+  organizationId String
+  role           OrgRole  @default(MEMBER)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, organizationId])
+  @@index([organizationId])
+  @@index([userId])
+  @@map("memberships")
+}
+
+model Invitation {
+  id             String           @id @default(cuid())
+  organizationId String
+  email          String
+  role           OrgRole          @default(MEMBER)
+  token          String           @unique
+  status         InvitationStatus @default(PENDING)
+  invitedById    String?
+  expiresAt      DateTime
+  acceptedAt     DateTime?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  invitedBy    User?        @relation(fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@unique([organizationId, email])
+  @@index([email])
+  @@index([token])
+  @@map("invitations")
+}
+
+// =============================================================================
+// Billing (Stripe)
+// =============================================================================
+
+/// A subscription belongs to EXACTLY ONE of a user (personal) or an organization
+/// (team). This XOR is enforced in the DAL/Server Actions and by a CHECK
+/// constraint added in the migration (Prisma cannot express XOR in-schema).
+model Subscription {
+  id             String  @id @default(cuid())
+  userId         String?
+  organizationId String?
+
+  // Stripe linkage
+  stripeSubscriptionId String? @unique
+  stripeCustomerId     String?
+  stripePriceId        String?
+
+  plan     SubscriptionPlan   @default(FREE)
+  status   SubscriptionStatus @default(INCOMPLETE)
+  interval BillingInterval?
+  quantity Int                @default(1) // seats (team plans)
+
+  currentPeriodStart DateTime?
+  currentPeriodEnd   DateTime?
+  cancelAtPeriodEnd  Boolean   @default(false)
+  canceledAt         DateTime?
+  trialEndsAt        DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user         User?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([organizationId])
+  @@index([status])
+  @@map("subscriptions")
+}
+
+/// Stripe webhook idempotency + audit. `eventId` unique => process-once.
+model WebhookEvent {
+  id          String    @id @default(cuid())
+  eventId     String    @unique // Stripe event id (evt_...)
+  type        String
+  payload     Json?
+  processedAt DateTime?
+  error       String?
+  createdAt   DateTime  @default(now())
+
+  @@index([type])
+  @@map("webhook_events")
+}
+
+// =============================================================================
+// Content + Moderation (example domain content = Post)
+// =============================================================================
+
+model Post {
+  id             String     @id @default(cuid())
+  title          String
+  slug           String?
+  content        String?
+  status         PostStatus @default(DRAFT)
+  authorId       String
+  organizationId String? // null = personal content
+
+  // Moderation
+  hiddenAt   DateTime?
+  hiddenById String?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  author       User          @relation("PostAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+  hiddenBy     User?         @relation("PostModerator", fields: [hiddenById], references: [id], onDelete: SetNull)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  reports      Report[]
+
+  @@index([authorId])
+  @@index([organizationId])
+  @@index([status])
+  @@map("posts")
+}
+
+model Report {
+  id             String       @id @default(cuid())
+  postId         String
+  reporterId     String
+  reason         ReportReason @default(OTHER)
+  details        String?
+  status         ReportStatus @default(OPEN)
+  resolvedById   String?
+  resolvedAt     DateTime?
+  resolutionNote String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  post       Post  @relation(fields: [postId], references: [id], onDelete: Cascade)
+  reporter   User  @relation("Reporter", fields: [reporterId], references: [id], onDelete: Cascade)
+  resolvedBy User? @relation("ReportResolver", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([postId])
+  @@index([reporterId])
+  @@map("reports")
+}
+
+/// Append-only audit trail for admin/moderation/security actions.
+/// Polymorphic target (targetType + targetId) keeps it flexible; `action` is a
+/// namespaced string (e.g. "user.suspend", "org.delete", "subscription.update").
+model AuditLog {
+  id             String   @id @default(cuid())
+  action         String
+  actorId        String? // null = system
+  targetType     String?
+  targetId       String?
+  organizationId String?
+  metadata       Json?
+  ip             String?
+  userAgent      String?
+  createdAt      DateTime @default(now())
+
+  actor        User?         @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+
+  @@index([action])
+  @@index([actorId])
+  @@index([targetType, targetId])
+  @@index([organizationId])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
+
+// =============================================================================
+// Platform: contact/support, notifications, settings, feature flags, API keys
+// =============================================================================
+
+model ContactMessage {
+  id            String        @id @default(cuid())
+  name          String
+  email         String
+  subject       String?
+  message       String
+  status        ContactStatus @default(NEW)
+  userId        String? // set if submitted while authenticated
+  respondedById String?
+  respondedAt   DateTime?
+  ip            String?
+  userAgent     String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  user        User? @relation("ContactUser", fields: [userId], references: [id], onDelete: SetNull)
+  respondedBy User? @relation("ContactResponder", fields: [respondedById], references: [id], onDelete: SetNull)
+
+  @@index([status])
+  @@index([email])
+  @@map("contact_messages")
+}
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType @default(GENERIC)
+  title     String
+  body      String?
+  url       String? // deep link
+  data      Json?
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@index([userId, createdAt])
+  @@map("notifications")
+}
+
+/// Per-user notification channel + category preferences (Phase 8/15).
+model NotificationPreference {
+  id     String @id @default(cuid())
+  userId String @unique
+
+  // Channel master switches
+  emailEnabled Boolean @default(true)
+  inAppEnabled Boolean @default(true)
+
+  // Per-category email opt-in
+  emailProduct      Boolean @default(true)
+  emailSecurity     Boolean @default(true)
+  emailBilling      Boolean @default(true)
+  emailOrganization Boolean @default(true)
+  emailModeration   Boolean @default(true)
+  emailMarketing    Boolean @default(false)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("notification_preferences")
+}
+
+/// Key/value application settings editable from the admin panel.
+model AppSetting {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       Json
+  description String?
+  updatedById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  updatedBy User? @relation("AppSettingEditor", fields: [updatedById], references: [id], onDelete: SetNull)
+
+  @@map("app_settings")
+}
+
+/// Feature flags with optional gradual rollout / targeting metadata.
+model FeatureFlag {
+  id                String   @id @default(cuid())
+  key               String   @unique
+  name              String?
+  description       String?
+  enabled           Boolean  @default(false)
+  rolloutPercentage Int      @default(0) // 0..100
+  metadata          Json?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  @@map("feature_flags")
+}
+
+/// Programmatic API keys (only a hash is stored; `prefix` shown for identification).
+model ApiKey {
+  id             String    @id @default(cuid())
+  userId         String
+  organizationId String?
+  name           String
+  hashedKey      String    @unique
+  prefix         String
+  scopes         String[]  @default([])
+  lastUsedAt     DateTime?
+  expiresAt      DateTime?
+  revokedAt      DateTime?
+  createdAt      DateTime  @default(now())
+
+  user         User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  organization Organization? @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([organizationId])
+  @@map("api_keys")
+}

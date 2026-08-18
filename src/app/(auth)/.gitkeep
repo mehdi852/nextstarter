@@ -1,0 +1,2 @@
+# (auth) route group — sign-in / sign-up / verify / reset (Phase 3).
+# Shares a minimal auth layout; group name is omitted from the URL path.
